@@ -16,6 +16,7 @@ def vcode = (int) (((new Date().getTime() / 1000) - 1546297200) / 10)
 android {
     compileSdkVersion rootProject.ext.compileSdkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
+    ndkVersion "27.1.12297006"
 
     defaultConfig {
         applicationId 'org.jitsi.meet'
@@ -55,6 +56,79 @@ android {
         }
     }
 
+    // Run React packager
+ /*   android.applicationVariants.all { variant ->
+        def targetName = variant.name.capitalize()
+
+        def currentRunPackagerTask = tasks.create(
+            name: "run${targetName}ReactPackager",
+            type: Exec) {
+            group = "react"
+            description = "Run the React packager."
+
+            doFirst {
+                println "Skipping React packager on Windows."
+            }
+
+            // Disable always
+            enabled = false
+        }
+
+        def packageTask = variant.packageApplicationProvider.get()
+        packageTask.dependsOn(currentRunPackagerTask)
+    }*/
+
+    android.applicationVariants.all { variant ->
+        def targetName = variant.name.capitalize()
+
+        def jsBundleDir = file("$buildDir/generated/assets/react/${variant.name}")
+        def resourcesDir = file("$buildDir/generated/res/react/${variant.name}")
+
+        def bundleTask = tasks.create(
+            name: "bundle${targetName}JsAndAssets",
+            type: Exec) {
+
+            group = "react"
+            description = "Bundle JS and assets for React Native"
+
+            workingDir = rootDir
+         //   commandLine "npx", "react-native", "bundle",
+            commandLine "npx.cmd", "react-native", "bundle",
+                "--platform", "android",
+                "--dev", "false",
+                "--entry-file", "index.js",
+                "--bundle-output", "$jsBundleDir/index.android.bundle",
+                "--assets-dest", "$resourcesDir"
+        }
+
+        // Always enable bundling for release builds
+        variant.mergeAssetsProvider.configure {
+            dependsOn(bundleTask)
+        }
+
+        variant.mergeResourcesProvider.configure {
+            dependsOn(bundleTask)
+        }
+
+        variant.packageApplicationProvider.configure {
+            doFirst {
+                copy {
+                    from(jsBundleDir)
+                    into("$projectDir/src/main/assets")
+                    include("index.android.bundle")
+                }
+                copy {
+                    from(resourcesDir)
+                    into("$projectDir/src/main/res")
+                }
+            }
+        }
+
+    }
+
+
+
+
     sourceSets {
         main {
             java {
@@ -84,6 +158,7 @@ android {
 
 dependencies {
     implementation 'androidx.appcompat:appcompat:1.5.1'
+    implementation 'com.squareup.duktape:duktape-android:1.3.0'
 
     debugImplementation 'com.squareup.leakcanary:leakcanary-android:2.13'
 
@@ -142,7 +217,7 @@ gradle.projectsEvaluated {
     }
 
     // Run React packager
-    android.applicationVariants.all { variant ->
+  /*  android.applicationVariants.all { variant ->
         def targetName = variant.name.capitalize()
 
         def currentRunPackagerTask = tasks.create(
@@ -160,7 +235,14 @@ gradle.projectsEvaluated {
                 workingDir androidRoot
 
                 // Run the packager
-                commandLine("scripts/run-packager.sh")
+             //   commandLine("scripts/run-packager.sh")
+
+                if (!System.getProperty("os.name").toLowerCase().contains("windows")) {
+                    task runDebugReactPackager(type: Exec) {
+                        commandLine 'scripts/run-packager.sh'
+                    }
+                }
+
             }
 
             // Set up dev mode
@@ -173,7 +255,7 @@ gradle.projectsEvaluated {
         def packageTask = variant.packageApplicationProvider.get()
 
         packageTask.dependsOn(currentRunPackagerTask)
-    }
+    }*/
 
 }
 
